@@ -332,6 +332,7 @@ body{
     </button>
     <button class="scan-btn" id="btnOpenKPI" style="background:var(--panel2);border:1px solid var(--border);color:var(--text);" title="สรุป KPI งาน PM">📊 KPI</button>
     <button class="scan-btn" id="btnCsFloor" onclick="openCsFloor()" style="background:var(--panel2);border:1px solid var(--border);color:var(--text);" title="พิมพ์/ดาวน์โหลด Check Sheet ทั้งชั้น">🖨️ Check Sheet</button>
+    <button class="scan-btn" onclick="lcOpen()" style="background:var(--panel2);border:1px solid var(--border);color:var(--text);" title="ใบตำแหน่งติดตั้ง ปักหมุด/พิมพ์">📍 ตำแหน่ง</button>
   </div>
 
   <div class="grid" id="grid"></div>
@@ -1038,6 +1039,159 @@ function csListFloor(floor, mode){
   return {sheets, skipped};
 }
 function openCsFloor(){ csFloorDialog({title:'Check Sheet ทั้งชั้น (ถังดับเพลิง)', tag:'FX', floors:csFloors(), list:csListFloor}); }
+/* ===== LC: ใบตำแหน่งติดตั้ง (ปักหมุดบนแผนผังชั้น) ===== */
+var LC_BASE = 'https://uthaisinthorn-afk.github.io/eaf_monitoring_dashboard/floors/';
+var LC_IMG = {"1":{"1":"floor1_part1.png","2":"floor1_part2.png","3":"floor1_part3.png","4":"floor1_part4.png","5EC":"floor1_part5EC.png"},"2":{"1":"floor2_part1.png","2":"floor2_part2.png","3":"floor2_part3.png","4":"floor2_part4.png","5EC":"floor2_part5EC.png"},"3":{"1":"floor3_part1.png","2":"floor3_part2.png","3":"floor3_part3.png","4":"floor3_part4.png","5EC":"floor3_part5EC.png"},"4":{"1":"floor4_part1.png","2":"floor4_part2.png","3":"floor4_part3.png","4":"floor4_part4.png","5EC":"floor4_part5EC.png"},"5":{"1":"floor5_part1.png","2":"floor5_part2.png","3":"floor5_part3.png","4":"floor5_part4.png","5EC":"floor5_part5EC.png"},"6":{"1":"floor6_part1.png","2":"floor6_part2.png","3":"floor6_part3.png","4":"floor6_part4.png","5EC":"floor6_part5EC.png"},"7":{"1":"floor7_part1.png","2":"floor7_part2.png","3":"floor7_part3.png","4":"floor7_part4.png","5EC":"floor7_part5EC.png"},"8":{"1":"floor8_part1.png","2":"floor8_part2.png","3":"floor8_part3.png","4":"floor8_part4.png","5EC":"floor8_part5EC.png"},"9":{"1":"floor9_part1.png","2":"floor9_part2.png","3":"floor9_part3.png","4":"floor9_part4.png","5EC":"floor9_part5EC.png"},"10":{"1":"floor10_part1.png","2":"floor10_part2.png","3":"floor10_part3.png","4":"floor10_part4.png","5EC":"floor10_part5EC.png"},"11":{"1":"floor11_part1.png","2":"floor11_part2.png","3":"floor11_part3.png","4":"floor11_part4.png","5EC":"floor11_part5EC.png"},"12":{"1":"floor12_part1.png","2":"floor12_part2.png","3":"floor12_part3.png","4":"floor12_part4.png","5EC":"floor12_part5EC.png"},"13":{"1":"floor13_part1.png","2":"floor13_part2.png","3":"floor13_part3.png","4":"floor13_part4.png","5EC":"floor13_part5EC.png"},"14":{"1":"floor14_part1.png","2":"floor14_part2.png","3":"floor14_part3.png","4EC":"floor14_part4EC.png"},"15":{"1":"floor15_part1.png","2":"floor15_part2.png","3":"floor15_part3.png","4EC":"floor15_part4EC.png"},"16":{"1":"floor16_part1.png","2":"floor16_part2.png","3":"floor16_part3.png","4EC":"floor16_part4EC.png"},"17":"floor17.png","18":{"1":"floor18_part1.png","2":"floor18_part2.png","3":"floor18_part3.png","4EC":"floor18_part4EC.png"},"19":{"1":"floor19_part1.png","2":"floor19_part2.png","3":"floor19_part3.png","4EC":"floor19_part4EC.png"},"20":{"1":"floor20_part1.png","2":"floor20_part2.png","3":"floor20_part3.png","4EC":"floor20_part4EC.png"},"21":{"1":"floor21_part1.png","2":"floor21_part2.png","3":"floor21_part3.png","4EC":"floor21_part4EC.png"},"22":{"1":"floor22_part1.png","2":"floor22_part2.png","3":"floor22_part3.png","4EC":"floor22_part4EC.png"},"23":{"1":"floor23_part1.png","2":"floor23_part2.png","3":"floor23_part3.png","4EC":"floor23_part4EC.png"},"24":{"1":"floor24_part1.png","2":"floor24_part2.png","3":"floor24_part3.png","4EC":"floor24_part4EC.png"},"25":{"1":"floor25_part1.png","2":"floor25_part2.png","3":"floor25_part3.png","4EC":"floor25_part4EC.png"},"26":{"1":"floor26_part1.png","2":"floor26_part2.png","3":"floor26_part3.png","4EC":"floor26_part4EC.png"},"27":{"1":"floor27_part1.png","2":"floor27_part2.png","3":"floor27_part3.png","4EC":"floor27_part4EC.png"},"28":{"1":"floor28_part1.png","2":"floor28_part2.png","3":"floor28_part3.png","4EC":"floor28_part4EC.png"},"B1":{"1":"floorB1_part1.png","2":"floorB1_part2.png","3":"floorB1_part3.png","4":"floorB1_part4.png","5":"floorB1_part5.png"},"B2":{"1":"floorB2_part1.png","2":"floorB2_part2.png","3":"floorB2_part3.png","4":"floorB2_part4.png"},"B3":{"1":"floorB3_part1.png","2":"floorB3_part2.png","3":"floorB3_part3.png","4":"floorB3_part4.png","5":"floorB3_part5.png"},"B4":{"1":"floorB4_part1.png","2":"floorB4_part2.png","3":"floorB4_part3.png","4":"floorB4_part4.png","5":"floorB4_part5.png"},"MZ":{"1":"floorMZ_part1.png","2":"floorMZ_part2.png","3":"floorMZ_part3.png","4":"floorMZ_part4.png","5EC":"floorMZ_part5EC.png"}};
+var LC_PRINT = {"4":{"1":"floor4_part1_print.png","2":"floor4_part2_print.png","3":"floor4_part3_print.png","4":"floor4_part4_print.png","5EC":"floor4_part5EC_print.png"},"6":{"1":"floor6_part1_print.png","2":"floor6_part2_print.png","3":"floor6_part3_print.png","4":"floor6_part4_print.png","5EC":"floor6_part5EC_print.png"},"8":{"1":"floor8_part1_print.png","2":"floor8_part2_print.png","3":"floor8_part3_print.png","4":"floor8_part4_print.png","5EC":"floor8_part5EC_print.png"},"9":{"1":"floor9_part1_print.png","2":"floor9_part2_print.png","3":"floor9_part3_print.png","4":"floor9_part4_print.png","5EC":"floor9_part5EC_print.png"},"21":{"1":"floor21_part1_print.png","2":"floor21_part2_print.png","3":"floor21_part3_print.png","4EC":"floor21_part4EC_print.png"},"22":{"1":"floor22_part1_print.png","2":"floor22_part2_print.png","3":"floor22_part3_print.png","4EC":"floor22_part4EC_print.png"},"23":{"1":"floor23_part1_print.png","2":"floor23_part2_print.png","3":"floor23_part3_print.png","4EC":"floor23_part4EC_print.png"},"24":{"1":"floor24_part1_print.png","2":"floor24_part2_print.png","3":"floor24_part3_print.png","4EC":"floor24_part4EC_print.png"},"25":{"1":"floor25_part1_print.png","2":"floor25_part2_print.png","3":"floor25_part3_print.png","4EC":"floor25_part4EC_print.png"},"26":{"1":"floor26_part1_print.png","2":"floor26_part2_print.png","3":"floor26_part3_print.png","4EC":"floor26_part4EC_print.png"},"27":{"1":"floor27_part1_print.png","2":"floor27_part2_print.png","3":"floor27_part3_print.png","4EC":"floor27_part4EC_print.png"},"28":{"1":"floor28_part1_print.png","2":"floor28_part2_print.png","3":"floor28_part3_print.png","4EC":"floor28_part4EC_print.png"},"B1":{"1":"floorB1_part1_print.png","2":"floorB1_part2_print.png","3":"floorB1_part3_print.png","4":"floorB1_part4_print.png","5":"floorB1_part5_print.png"},"B2":{"1":"floorB2_part1_print.png","2":"floorB2_part2_print.png","3":"floorB2_part3_print.png","4":"floorB2_part4_print.png"},"B3":{"1":"floorB3_part1_print.png","2":"floorB3_part2_print.png","3":"floorB3_part3_print.png","4":"floorB3_part4_print.png","5":"floorB3_part5_print.png"},"B4":{"1":"floorB4_part1_print.png","2":"floorB4_part2_print.png","3":"floorB4_part3_print.png","4":"floorB4_part4_print.png","5":"floorB4_part5_print.png"},"MZ":{"1":"floorMZ_part1_print.png","2":"floorMZ_part2_print.png","3":"floorMZ_part3_print.png","4":"floorMZ_part4_print.png","5EC":"floorMZ_part5EC_print.png"}};
+var LC_CFG = null;
+function lcInit(cfg){ LC_CFG = cfg; }
+function lcKey(f){ f = String(f == null ? '' : f).trim().toUpperCase(); return f === 'M' ? 'MZ' : f; }
+function lcPartsOf(floor){ const e = LC_IMG[lcKey(floor)]; if (!e) return []; return typeof e === 'string' ? ['*'] : Object.keys(e); }
+function lcSrc(floor, part, print){
+  const k = lcKey(floor), pick = (o) => (typeof o === 'string') ? o : (o && o[part]);
+  const f = (print && pick(LC_PRINT[k])) || pick(LC_IMG[k]);
+  return f ? LC_BASE + f : '';
+}
+function lcLoad(){ try { return JSON.parse(localStorage.getItem(LC_CFG.key) || '{}') || {}; } catch(e){ return {}; } }
+function lcSave(o){ try { localStorage.setItem(LC_CFG.key, JSON.stringify(o)); } catch(e){ alert('บันทึกพิกัดไม่สำเร็จ: ' + e.message); } }
+function lcEsc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+const LC_ST = { ok:['ปกติ','#15803d'], bad:['ชำรุด','#c0392b'], warn:['เฝ้าระวัง','#b45309'], none:['ยังไม่ตรวจ','#666'] };
+
+function lcRemove(){ ['lcDlg','lcPickDlg'].forEach(i => { const e = document.getElementById(i); if (e) e.remove(); }); }
+
+/* ── หน้าต่างหลัก: เลือกชั้น → รายการเครื่อง → ปักหมุด / พิมพ์ ── */
+function lcOpen(){
+  lcRemove();
+  const floors = LC_CFG.floors().filter(f => lcPartsOf(f).length);
+  const ov = document.createElement('div'); ov.id = 'lcDlg';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99998;display:flex;align-items:center;justify-content:center;padding:12px;';
+  ov.innerHTML = '<div style="background:#fff;color:#111;border-radius:14px;width:min(640px,100%);max-height:92vh;display:flex;flex-direction:column;font-family:inherit;">' +
+    '<div style="padding:16px 18px 8px;font-size:18px;font-weight:700;">📍 ใบตำแหน่งติดตั้ง (' + lcEsc(LC_CFG.unit) + ')</div>' +
+    '<div style="padding:0 18px 8px;font-size:12px;color:#555;">เลือกชั้น → กด "ปักหมุด" คลิกตำแหน่งบนแผนผัง → กด "พิมพ์" (ใช้ได้ทั้งสถานะปกติและชำรุด)</div>' +
+    '<div style="padding:0 18px 8px;"><select id="lcFloor" style="width:100%;padding:10px;font-size:15px;border:1px solid #bbb;border-radius:8px;">' +
+      floors.map(f => '<option value="' + lcEsc(f) + '">ชั้น ' + lcEsc(f) + '</option>').join('') + '</select></div>' +
+    '<div id="lcList" style="padding:0 18px;overflow:auto;flex:1;min-height:120px;"></div>' +
+    '<div style="padding:10px 18px;border-top:1px solid #ddd;display:flex;gap:8px;flex-wrap:wrap;">' +
+      '<button id="lcExp" style="padding:8px 12px;border:1px solid #bbb;background:#f5f5f5;border-radius:8px;">⬆️ ส่งออกพิกัด</button>' +
+      '<button id="lcImp" style="padding:8px 12px;border:1px solid #bbb;background:#f5f5f5;border-radius:8px;">⬇️ นำเข้าพิกัด</button>' +
+      '<button id="lcClose" style="margin-left:auto;padding:8px 16px;border:1px solid #bbb;background:#fff;border-radius:8px;">ปิด</button></div>' +
+    '<textarea id="lcTa" style="display:none;margin:0 18px 12px;height:90px;font-size:11px;" placeholder="วางข้อมูลพิกัดที่นี่ แล้วกด นำเข้าพิกัด อีกครั้ง"></textarea></div>';
+  document.body.appendChild(ov);
+  document.getElementById('lcClose').onclick = lcRemove;
+  document.getElementById('lcFloor').onchange = lcRenderList;
+  document.getElementById('lcExp').onclick = function(){ const t = document.getElementById('lcTa'); t.style.display = 'block'; t.value = JSON.stringify(lcLoad()); t.select(); try { document.execCommand('copy'); } catch(e){} };
+  document.getElementById('lcImp').onclick = function(){
+    const t = document.getElementById('lcTa');
+    if (t.style.display === 'none') { t.style.display = 'block'; t.value = ''; t.focus(); return; }
+    try { const inc = JSON.parse(t.value); const cur = lcLoad(); Object.keys(inc).forEach(k => { cur[k] = inc[k]; }); lcSave(cur); lcRenderList(); alert('นำเข้าแล้ว ' + Object.keys(inc).length + ' จุด'); t.style.display = 'none'; }
+    catch(e){ alert('ข้อมูลไม่ถูกต้อง'); }
+  };
+  lcRenderList();
+}
+function lcRenderList(){
+  const floor = document.getElementById('lcFloor').value, pins = lcLoad();
+  const items = LC_CFG.items(floor);
+  const box = document.getElementById('lcList');
+  if (!items.length) { box.innerHTML = '<p style="color:#888;">ไม่มีรายการในชั้นนี้</p>'; return; }
+  box.innerHTML = '<div style="font-size:12px;color:#555;margin-bottom:6px;">ปักหมุดแล้ว ' + items.filter(i => pins[i.id]).length + ' / ' + items.length + ' จุด</div>' +
+    items.map(it => {
+      const st = LC_ST[it.status] || LC_ST.none, has = !!pins[it.id];
+      return '<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #eee;">' +
+        '<div style="flex:1;min-width:0;"><b>' + lcEsc(it.id) + '</b> <span style="font-size:11px;color:' + st[1] + ';">● ' + st[0] + '</span>' +
+        '<div style="font-size:12px;color:#666;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + lcEsc(it.location) + '</div></div>' +
+        '<span style="font-size:12px;color:' + (has ? '#15803d' : '#999') + ';">' + (has ? '📍 ปักแล้ว' : '— ยังไม่ปัก') + '</span>' +
+        '<button data-pin="' + lcEsc(it.id) + '" style="padding:6px 10px;border:1px solid #bbb;background:#f5f5f5;border-radius:8px;">ปักหมุด</button>' +
+        '<button data-prn="' + lcEsc(it.id) + '"' + (has ? '' : ' disabled') + ' style="padding:6px 10px;border:1px solid #1a5c3a;background:' + (has ? '#1a5c3a' : '#9bb') + ';color:#fff;border-radius:8px;">🖨️ พิมพ์</button></div>';
+    }).join('');
+  box.querySelectorAll('[data-pin]').forEach(b => b.onclick = () => lcPick(b.getAttribute('data-pin')));
+  box.querySelectorAll('[data-prn]').forEach(b => b.onclick = () => lcPrint(b.getAttribute('data-prn')));
+}
+
+/* ── ปักหมุด: เลือกส่วนของแผนผัง แล้วคลิกตำแหน่ง ── */
+function lcPick(id){
+  const it = LC_CFG.get(id); if (!it) return;
+  const parts = lcPartsOf(it.floor);
+  if (!parts.length) { alert('ยังไม่มีแผนผังของชั้น ' + it.floor); return; }
+  const pins = lcLoad(); let cur = pins[id] ? { part: pins[id].part, x: pins[id].x, y: pins[id].y } : { part: parts[0], x: null, y: null };
+  if (parts.indexOf(cur.part) < 0) cur.part = parts[0];
+  let zoom = 1;
+  const ov = document.createElement('div'); ov.id = 'lcPickDlg';
+  ov.style.cssText = 'position:fixed;inset:0;background:#111;z-index:99999;display:flex;flex-direction:column;';
+  ov.innerHTML = '<div style="padding:10px 14px;background:#222;color:#fff;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">' +
+    '<b style="font-size:16px;">📍 ' + lcEsc(id) + '</b><span style="font-size:12px;color:#bbb;">ชั้น ' + lcEsc(it.floor) + ' — คลิกบนแผนผังเพื่อปักหมุด</span>' +
+    '<span id="lcParts" style="display:flex;gap:4px;flex-wrap:wrap;"></span>' +
+    '<span style="margin-left:auto;display:flex;gap:6px;"><button id="lcZm" style="padding:6px 12px;">−</button><button id="lcZp" style="padding:6px 12px;">＋</button>' +
+    '<button id="lcDel" style="padding:6px 12px;">ลบหมุด</button><button id="lcOk" style="padding:6px 14px;background:#1a5c3a;color:#fff;border:0;border-radius:6px;font-weight:700;">บันทึก</button>' +
+    '<button id="lcX" style="padding:6px 12px;">ยกเลิก</button></span></div>' +
+    '<div id="lcVp" style="flex:1;overflow:auto;background:#555;"><div id="lcWrap" style="position:relative;width:100%;cursor:crosshair;"><img id="lcImgEl" style="width:100%;display:block;background:#fff;" draggable="false"><div id="lcMk" style="position:absolute;display:none;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:#ff2020;border:3px solid #fff;box-shadow:0 0 0 4px #d40000;pointer-events:none;"></div></div></div>';
+  document.body.appendChild(ov);
+  const img = document.getElementById('lcImgEl'), wrap = document.getElementById('lcWrap'), mk = document.getElementById('lcMk');
+  const showMk = () => { if (cur.x == null) { mk.style.display = 'none'; return; } mk.style.display = 'block'; mk.style.left = cur.x + '%'; mk.style.top = cur.y + '%'; };
+  const setPart = (p) => { if (p !== cur.part) { cur.part = p; cur.x = cur.y = null; } img.src = lcSrc(it.floor, cur.part, false); drawParts(); showMk(); };
+  const drawParts = () => { document.getElementById('lcParts').innerHTML = parts.length > 1 ? parts.map(p => '<button data-p="' + lcEsc(p) + '" style="padding:5px 10px;border-radius:6px;border:1px solid #888;background:' + (p === cur.part ? '#ff9800' : '#eee') + ';">ส่วน ' + lcEsc(p) + '</button>').join('') : ''; document.querySelectorAll('#lcParts [data-p]').forEach(b => b.onclick = () => setPart(b.getAttribute('data-p'))); };
+  img.onerror = () => alert('โหลดแผนผังไม่สำเร็จ (ต้องมีอินเทอร์เน็ต)');
+  img.src = lcSrc(it.floor, cur.part, false); drawParts(); showMk();
+  img.addEventListener('click', e => { const r = img.getBoundingClientRect(); cur.x = Math.round((e.clientX - r.left) / r.width * 10000) / 100; cur.y = Math.round((e.clientY - r.top) / r.height * 10000) / 100; showMk(); });
+  const applyZoom = () => { wrap.style.width = (zoom * 100) + '%'; };
+  document.getElementById('lcZp').onclick = () => { zoom = Math.min(5, zoom + 0.5); applyZoom(); };
+  document.getElementById('lcZm').onclick = () => { zoom = Math.max(1, zoom - 0.5); applyZoom(); };
+  document.getElementById('lcX').onclick = () => ov.remove();
+  document.getElementById('lcDel').onclick = () => { if (!confirm('ลบหมุดของ ' + id + ' ?')) return; const p = lcLoad(); delete p[id]; lcSave(p); ov.remove(); lcRenderList(); };
+  document.getElementById('lcOk').onclick = () => { if (cur.x == null) { alert('กรุณาคลิกตำแหน่งบนแผนผังก่อน'); return; } const p = lcLoad(); p[id] = { part: cur.part, x: cur.x, y: cur.y }; lcSave(p); ov.remove(); lcRenderList(); };
+}
+
+/* ── พิมพ์ใบตำแหน่งติดตั้ง (ซูมกว้าง เห็นทั้งโซน + หมุดเด่น) ── */
+function lcPrint(id){
+  const it = LC_CFG.get(id), pin = lcLoad()[id];
+  if (!it || !pin) { alert('ยังไม่ได้ปักหมุดของ ' + id); return; }
+  const src = lcSrc(it.floor, pin.part, true);
+  if (!src) { alert('ไม่พบแผนผังของชั้น ' + it.floor); return; }
+  const w = window.open('', '_blank');
+  if (!w) { alert('เบราว์เซอร์บล็อกป๊อปอัป — กรุณาอนุญาตป๊อปอัปของเว็บนี้แล้วลองใหม่'); return; }
+  w.document.write('<p style="font-family:sans-serif;padding:30px;">⏳ กำลังโหลดแผนผัง...</p>');
+  const dateDisp = new Date().toLocaleDateString('th-TH', { year:'numeric', month:'long', day:'numeric' });
+  const st = LC_ST[it.status] || LC_ST.none;
+  const ZOOM = 1.25, BW = 170, BH = 145, ASPECT = BH / BW;
+  const build = (natW, natH) => {
+    const label = '<div style="background:#fff;border:3px solid #d40000;border-radius:6px;padding:4px 14px;font-size:22px;font-weight:800;color:#d40000;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.6);margin-bottom:2px;">' + lcEsc(id) + '</div><div style="font-size:30px;color:#d40000;line-height:1;">▼</div>';
+    const dot = (l, t) => '<div style="position:absolute;left:' + l + ';top:' + t + ';width:26px;height:26px;margin-left:-13px;margin-top:-13px;border-radius:50%;background:#ff2020;border:3px solid #fff;box-shadow:0 0 0 4px #d40000,0 0 8px rgba(255,0,0,.9);"></div>';
+    let map;
+    if (natW && natH) {
+      const left = 50 - pin.x * ZOOM, top = 50 - pin.y * ZOOM * (natH / natW) / ASPECT;
+      map = '<div style="position:relative;width:' + BW + 'mm;height:' + BH + 'mm;margin:0 auto;background:#fff;border:1px solid #333;overflow:hidden;">' +
+        '<img src="' + src + '" style="position:absolute;width:' + (ZOOM * 100) + '%;height:auto;left:' + left + '%;top:' + top + '%;">' +
+        '<div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-100%);text-align:center;margin-top:-10px;">' + label + '</div>' + dot('50%', '50%') + '</div>' +
+        '<p style="text-align:center;font-size:9px;color:#555;margin-top:3px;">📍 แผนผังชั้น ' + lcEsc(it.floor) + ' (ส่วน ' + lcEsc(pin.part) + ')</p>';
+    } else {
+      map = '<div style="position:relative;width:100%;"><img src="' + src + '" style="width:100%;display:block;border:1px solid #333;">' +
+        '<div style="position:absolute;left:' + pin.x + '%;top:' + pin.y + '%;transform:translate(-50%,-100%);text-align:center;margin-top:-10px;">' + label + '</div>' + dot(pin.x + '%', pin.y + '%') + '</div>';
+    }
+    const rows = [['หมายเลข', id], ['รหัสครุภัณฑ์', it.asset || '-'], ['ชั้น/โซน', it.place || ('ชั้น ' + it.floor)], ['สถานที่ติดตั้ง', it.location || '-']];
+    const html = '<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>ตำแหน่งติดตั้ง ' + lcEsc(id) + '</title><style>@page{size:A4 portrait;margin:12mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact;}body{font-family:Sarabun,"TH Sarabun New",Tahoma,sans-serif;margin:0;color:#000;}</style></head><body>' +
+      '<h1 style="text-align:center;font-size:15px;margin:0 0 2px;">แผนผังแสดงตำแหน่งติดตั้ง' + lcEsc(LC_CFG.unit) + '</h1>' +
+      '<p style="text-align:center;font-size:10px;margin:0 0 1px;">ประจำอาคารภูมิสิริมังคลานุสรณ์ &nbsp; โรงพยาบาลจุฬาลงกรณ์</p><hr style="border:none;border-top:1.5px solid #555;margin:4px 0;">' +
+      '<table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:4px;">' + rows.map(r => '<tr><td style="font-weight:700;width:110px;padding:1px 3px;">' + r[0] + ' :</td><td style="padding:1px 3px;">' + lcEsc(r[1]) + '</td></tr>').join('') +
+      '<tr><td style="font-weight:700;padding:1px 3px;">สถานะ :</td><td style="padding:1px 3px;"><b style="color:' + st[1] + ';">' + st[0] + '</b></td></tr>' +
+      '<tr><td style="font-weight:700;padding:1px 3px;">วันที่พิมพ์ :</td><td style="padding:1px 3px;">' + lcEsc(dateDisp) + '</td></tr></table>' +
+      '<hr style="border:none;border-top:1.5px solid #555;margin:4px 0 6px;">' + map +
+      '<script>window.onload=function(){setTimeout(function(){window.print()},400)}<\/script></body></html>';
+    w.document.open(); w.document.write(html); w.document.close();
+  };
+  const probe = new Image();
+  probe.onload = () => build(probe.naturalWidth, probe.naturalHeight);
+  probe.onerror = () => build(null, null);
+  probe.src = src;
+}
+
+function lcFxItem(d){
+  const rec = records[d[0]], s = (rec && rec.lastChecked) ? rec.status : 'none';
+  return { id:d[0], floor:String(d[2]), place:'อาคาร '+(d[1]||'-')+' / ชั้น '+(d[2]||'-'), location:d[3]||'', asset:'', status: (s==='ok'||s==='bad'||s==='warn') ? s : 'none' };
+}
+lcInit({ key:'fx_pins_v1', unit:'ถังดับเพลิง',
+  floors:() => csFloors(),
+  items:(f) => FEX_DATA.filter(d => String(d[2]) === String(f)).map(lcFxItem),
+  get:(id) => { const d = FEX_DATA.find(x => x[0] === id); return d ? lcFxItem(d) : null; } });
+
 function showToast(msg){
   const t = document.getElementById('toast');
   t.textContent = msg;
