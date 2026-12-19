@@ -307,6 +307,8 @@ body{
 .kpi-empty,.kpi-loading{padding:30px 20px;text-align:center;color:var(--text-dim);font-size:13px;}
 #kpi-panel-daily.hidden,#kpi-panel-monthly.hidden{display:none;}
 </style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 </head>
 <body>
 <div class="app" id="app">
@@ -783,6 +785,11 @@ async function submitPM(){
       catch(e){ console.warn('save photo locally failed (พื้นที่อาจเต็ม), จะยัง sync ขึ้น Sheet ตามปกติ', e); }
     }
     await saveRecords();
+  csAutoUpload({
+    app:'FX', url:((typeof XF_GS_URL!=='undefined' && XF_GS_URL) ? XF_GS_URL : GOOGLE_SCRIPT_URL), unit:'ถังดับเพลิง', id:id, place:'อาคาร '+(currentItem[1]||'-')+' / ชั้น '+(currentItem[2]||'-'), location:currentItem[3]||'',
+    asset:'', date:now, operator:inspector, note:(TYPE_INFO[draftType].label+' ('+TYPE_INFO[draftType].sub+')'+(note?' — '+note:'')), overall:overall==='bad'?'fail':overall==='warn'?'warn':'pass', hasWarn:true,
+    items:questions.map(q=>({label:q.text, res:draftChecklist[q.key]==='ok'?'pass':draftChecklist[q.key]==='warn'?'warn':'fail'}))
+  });
     postToSheet({
       id, building: currentItem[1], floor: currentItem[2], location: currentItem[3],
       type: draftType, typeLabel: TYPE_INFO[draftType].label + ' (' + TYPE_INFO[draftType].sub + ')',
@@ -807,6 +814,111 @@ async function submitPM(){
   }catch(e){
     showToast('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง');
     btn.disabled=false; btn.textContent='บันทึกผลตรวจ PM';
+  }
+}
+
+/* ===== 📄 Check Sheet อัตโนมัติ: กดบันทึกผล PM → สร้าง PDF ใบสั่งงาน PM → เก็บใน Google Drive (ไม่ส่งอีเมล) ===== */
+function csEsc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+// o = {app, unit, id, place, location, asset, date, operator, items:[{label,res:'pass'|'warn'|'fail',val}], hasWarn, note, overall}
+function csBuildHtml(o){
+  const woNo = 'PM' + String(new Date().getFullYear()).slice(-2) + '-' + Math.floor(100000 + Math.random()*900000);
+  const d = o.date ? new Date(o.date) : new Date();
+  const today = d.toLocaleDateString('th-TH', {day:'2-digit', month:'2-digit', year:'numeric'});
+  const box = on => on ? '&#9745;' : '&#9744;';
+  let rows = '';
+  o.items.forEach((it, i) => {
+    const bg = i % 2 === 0 ? '#ffffff' : '#f7f9fc';
+    rows += '<tr style="background:'+bg+';"><td style="text-align:center;">'+(i+1)+'</td>' +
+      '<td style="padding:5px 8px;line-height:1.5;">'+csEsc(it.label)+'</td>' +
+      '<td style="text-align:center;">'+(csEsc(it.val)||'—')+'</td>' +
+      '<td class="bx">'+box(it.res==='pass')+'</td>' +
+      (o.hasWarn ? '<td class="bx">'+box(it.res==='warn')+'</td>' : '') +
+      '<td class="bx">'+box(it.res==='fail')+'</td></tr>';
+  });
+  const opName = csEsc(o.operator);
+  const overallTxt = o.overall === 'fail' ? 'ชำรุด / ต้องซ่อม' : o.overall === 'warn' ? 'เฝ้าระวัง' : 'ปกติ';
+  const lc = (l, v) => '<div class="info-row"><span class="lbl">'+l+'</span><span class="val">'+(csEsc(v)||'&nbsp;')+'</span></div>';
+  return '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Check Sheet '+csEsc(o.id)+'</title><style>' +
+    '@import url("https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap");' +
+    'body{font-family:"Sarabun","TH Sarabun New",Arial,sans-serif;font-size:13px;margin:0;background:#f0f0f0;color:#000;}' +
+    '.page{width:210mm;min-height:297mm;margin:10px auto;padding:12mm 14mm;box-sizing:border-box;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.15);}' +
+    '.top-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;}' +
+    '.top-hospital{font-size:11.5px;color:#333;line-height:1.5;}' +
+    '.wo-badge{border:1.5px solid #1F4E79;padding:4px 12px;font-size:12px;font-weight:bold;color:#1F4E79;border-radius:3px;}' +
+    '.doc-title{text-align:center;font-size:19px;font-weight:bold;border:2px solid #1F4E79;padding:6px;margin-bottom:8px;color:#1F4E79;letter-spacing:1px;}' +
+    '.info-wrap{display:grid;grid-template-columns:1fr 1fr;border:1px solid #777;margin-bottom:8px;}' +
+    '.info-col{padding:7px 12px;}.info-col:first-child{border-right:1px solid #777;}' +
+    '.info-row{display:flex;align-items:flex-end;margin-bottom:4px;font-size:12px;}' +
+    '.lbl{font-weight:bold;width:115px;flex-shrink:0;color:#1F4E79;}' +
+    '.val{flex:1;border-bottom:1px solid #aaa;min-height:17px;padding-bottom:1px;padding-left:4px;}' +
+    '.time-table{width:100%;border-collapse:collapse;font-size:11.5px;margin-bottom:8px;}' +
+    '.time-table th{background:#2E75B6;color:#fff;border:1px solid #555;padding:5px;text-align:center;}' +
+    '.time-table td{border:1px solid #555;padding:7px 5px;text-align:center;}' +
+    '.chk-title{background:#1F4E79;color:#fff;font-weight:bold;padding:5px 10px;font-size:13px;}' +
+    'table.chk{width:100%;border-collapse:collapse;font-size:12px;}' +
+    'table.chk th{background:#2E75B6;color:#fff;border:1px solid #555;padding:5px 6px;text-align:center;}' +
+    'table.chk td{border:1px solid #555;padding:5px 6px;vertical-align:middle;}' +
+    'table.chk td.bx{text-align:center;font-size:17px;}' +
+    '.summary-lbl{font-weight:bold;margin:8px 0 3px;}.summary-box{border:1px solid #555;min-height:64px;padding:6px;margin-bottom:10px;font-size:12px;}' +
+    '.sign-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;}' +
+    '.sign-card{border:1px solid #555;padding:8px 12px;text-align:center;}' +
+    '.sign-label{font-size:12px;font-weight:bold;color:#1F4E79;margin-bottom:28px;}' +
+    '.sign-line{border-top:1px solid #333;margin:0 10px 5px;}.sign-name{font-size:11px;color:#555;}' +
+    '.print-btn{position:fixed;bottom:18px;right:18px;background:#1F4E79;color:#fff;border:none;padding:12px 22px;font-size:14px;border-radius:8px;cursor:pointer;font-family:"Sarabun",Arial;z-index:9999;}' +
+    '@media print{.print-btn{display:none!important;}.page{margin:0;box-shadow:none;padding:8mm 10mm;}}' +
+    '</style></head><body><div class="page">' +
+    '<div class="top-bar"><div class="top-hospital">อาคารภูมิสิริมังคลานุสรณ์<br>โรงพยาบาลจุฬาลงกรณ์  สภากาชาดไทย</div><div class="wo-badge">'+woNo+'</div></div>' +
+    '<div class="doc-title">ใบสั่งงาน PM</div>' +
+    '<div class="info-wrap"><div class="info-col">' +
+    lc(csEsc(o.unit)+' :', o.id) + lc('สถานที่ :', o.place) + lc('ชั้น/ห้อง :', o.location) + lc('เลขครุภัณฑ์ :', o.asset) +
+    '</div><div class="info-col">' +
+    lc('เลขที่ใบสั่งงาน :', woNo) + lc('วันที่ตรวจ :', today) + lc('ชื่อของ PM :', 'Preventive Maintenance') + lc('สรุปผล :', overallTxt) +
+    '</div></div>' +
+    '<table class="time-table"><tr><th>วันที่แผน PM</th><th>แผนเสร็จงาน</th><th>รวมเวลา รวมผล (ชั่วโมง)</th><th>ผู้รับผิดชอบ</th></tr>' +
+    '<tr><td>'+today+'</td><td>'+today+'</td><td>0.00</td><td>'+opName+'</td></tr>' +
+    '<tr><th>วันที่ทำจริง</th><th>เวลาเริ่มจริง</th><th>รวมเวลา ทำงานจริง (ชั่วโมง)</th><th>ผู้ปฏิบัติงานจริง</th></tr>' +
+    '<tr><td style="height:22px;"></td><td></td><td></td><td></td></tr></table>' +
+    '<div class="chk-title">รายการตรวจสอบ</div>' +
+    '<table class="chk"><thead><tr><th style="width:36px;">ลำดับ</th><th>รายการตรวจสอบ</th><th style="width:90px;">ค่าที่วัดได้</th><th style="width:52px;">ปกติ</th>' +
+    (o.hasWarn ? '<th style="width:62px;">เฝ้าระวัง</th>' : '') + '<th style="width:52px;">ชำรุด</th></tr></thead><tbody>'+rows+'</tbody></table>' +
+    '<div class="summary-lbl">สรุปการทำงาน / หมายเหตุ</div><div class="summary-box">'+csEsc(o.note)+'</div>' +
+    '<div class="sign-grid">' +
+    '<div class="sign-card"><div class="sign-label">ผู้ปฏิบัติงาน</div><div class="sign-line"></div><div class="sign-name">'+(opName ? '('+opName+')' : '(…………………………………)')+'</div></div>' +
+    '<div class="sign-card"><div class="sign-label">ผู้ตรวจสอบ</div><div class="sign-line"></div><div class="sign-name">(…………………………………)</div><div class="sign-name">วิศวกร STB</div></div>' +
+    '<div class="sign-card"><div class="sign-label">ผู้ตรวจทาน</div><div class="sign-line"></div><div class="sign-name">(…………………………………)</div><div class="sign-name">PCSM</div></div>' +
+    '</div></div><button class="print-btn" onclick="window.print()">🖨️ พิมพ์ Check Sheet</button></body></html>';
+}
+// แปลง HTML เป็น PDF A4 หน้าเดียว (ถ้ายาวเกินจะย่อให้พอดีหน้า) คืนค่าเป็น data URI
+async function csHtmlToPdf(html){
+  if (typeof html2canvas === 'undefined' || !window.jspdf) throw new Error('ไลบรารีสร้าง PDF ยังโหลดไม่เสร็จ (ต้องต่ออินเทอร์เน็ต)');
+  html = html.replace('</head>', '<style>body{background:#fff!important}.page{margin:0!important;box-shadow:none!important;width:100%!important;min-height:0!important;padding:10mm 12mm!important}.print-btn{display:none!important}</style></head>');
+  const f = document.createElement('iframe');
+  f.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;height:1123px;border:0';
+  document.body.appendChild(f);
+  try {
+    const doc = f.contentDocument; doc.open(); doc.write(html); doc.close();
+    await new Promise(res => { if (doc.readyState === 'complete') res(); else f.onload = res; });
+    try { await doc.fonts.ready; } catch(e) {}
+    const canvas = await html2canvas(doc.body, {scale:2, windowWidth:794, backgroundColor:'#ffffff', ignoreElements: el => el.classList && el.classList.contains('print-btn')});
+    const pdf = new window.jspdf.jsPDF({orientation:'portrait', unit:'mm', format:'a4'});
+    const k = Math.min(210/canvas.width, 297/canvas.height);
+    const w = canvas.width*k, h = canvas.height*k;
+    pdf.addImage(canvas.toDataURL('image/jpeg', .9), 'JPEG', (210-w)/2, 0, w, h);
+    return pdf.output('datauristring');
+  } finally { f.remove(); }
+}
+// เรียกหลังบันทึกผล PM: สร้างใบ → PDF → ส่งไปเก็บใน Drive (ถ้าไม่สำเร็จ ไม่กระทบการบันทึกผล PM)
+async function csAutoUpload(o){
+  let html;
+  try { html = csBuildHtml(o); } catch(e) { console.warn('check sheet build failed', e); return; }
+  try {
+    const pdf = await csHtmlToPdf(html);
+    await fetch(o.url, {method:'POST', mode:'no-cors', headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify({action:'save_check_sheet', app:o.app, machine_id:o.id, date:o.date, operator:o.operator, pdf:pdf})});
+    showToast('📄 ส่ง Check Sheet PDF ไป Google Drive แล้ว');
+  } catch(e) {
+    console.warn('Check Sheet PDF failed:', e.message);
+    showToast('⚠️ สร้าง Check Sheet PDF ไม่สำเร็จ — ' + e.message);
   }
 }
 
